@@ -31,8 +31,7 @@ const AVAILABLE_ON = [
   },
   {
     label: "Order on Uber Eats",
-    // TODO: replace with The North Collective's actual Uber Eats store listing URL
-    href: "https://www.ubereats.com",
+    href: "https://www.ubereats.com/lk/store/north-collective-sri-jayawardenapura-kotte/naWbWeUHWQC-lnoA7ZQPJA",
     image: "/uber-eats.svg",
     width: 100,
     height: 16,

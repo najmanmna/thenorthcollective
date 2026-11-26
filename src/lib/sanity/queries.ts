@@ -1,13 +1,16 @@
-import type { Availability, Category, Product } from "@/types/product";
+import type { Availability, Category, Product, Subcategory } from "@/types/product";
 import { sanityClient } from "./client";
 import { urlFor } from "./image";
 
 // Categories change rarely; products a bit more often. Longer revalidate
 // windows mean most requests are served from Next's Data Cache instead of
 // hitting Sanity directly, which matters on Cloudflare Workers where every
-// live fetch is a subrequest against the platform's per-request limits.
+// live fetch is a subrequest against the platform's per-request limits —
+// and, more importantly, every cache write below this TTL is a KV `put()`
+// against the account's daily write quota. 30 minutes is still fast enough
+// for a small catalog that changes a few times a day.
 const CATEGORIES_REVALIDATE_SECONDS = 3600;
-const PRODUCTS_REVALIDATE_SECONDS = 60;
+const PRODUCTS_REVALIDATE_SECONDS = 1800;
 const HERO_BANNERS_REVALIDATE_SECONDS = 300;
 
 type RawImage =
@@ -25,6 +28,12 @@ type RawCategory = {
   image: RawImage;
 };
 
+type RawSubcategory = {
+  name: string;
+  slug: { current: string };
+  category: { slug: { current: string } } | null;
+};
+
 type RawProduct = {
   name: string;
   slug: { current: string };
@@ -32,6 +41,7 @@ type RawProduct = {
   price: number;
   availability: Availability;
   category: { slug: { current: string } } | null;
+  subcategory: { slug: { current: string } } | null;
   image: RawImage;
   featured: boolean | null;
   isNew: boolean | null;
@@ -40,17 +50,13 @@ type RawProduct = {
 
 const PRODUCT_FIELDS = `
   name, slug, brand, price, availability, image, featured, isNew, description,
-  "category": category->{ slug }
+  "category": category->{ slug },
+  "subcategory": subcategory->{ slug }
 `;
 
 const CATEGORIES_QUERY = `*[_type == "category"] | order(order asc){ name, slug, description, image }`;
+const SUBCATEGORIES_QUERY = `*[_type == "subcategory"] | order(order asc){ name, slug, "category": category->{ slug } }`;
 const PRODUCTS_QUERY = `*[_type == "product"]{ ${PRODUCT_FIELDS} }`;
-const PRODUCT_WITH_RELATED_QUERY = `*[_type == "product" && slug.current == $slug][0]{
-  ${PRODUCT_FIELDS},
-  "related": *[_type == "product" && category._ref == ^.category._ref && slug.current != ^.slug.current][0...4]{
-    ${PRODUCT_FIELDS}
-  }
-}`;
 const HERO_BANNERS_QUERY = `*[_type == "heroBanner"] | order(order asc){
   _id, alt, link, image,
   "dimensions": image.asset->metadata.dimensions
@@ -75,6 +81,7 @@ function mapProduct(raw: RawProduct): Product {
     availability: raw.availability,
     image: mapImage(raw.image),
     category: raw.category?.slug.current ?? "",
+    subcategory: raw.subcategory?.slug.current ?? undefined,
     featured: raw.featured ?? false,
     isNew: raw.isNew ?? false,
     description: raw.description ?? undefined,
@@ -95,6 +102,26 @@ export async function getAllCategories(): Promise<Category[]> {
   }));
 }
 
+export async function getAllSubcategories(): Promise<Subcategory[]> {
+  // Shorter window than categories — subcategories are likely to be added
+  // and tweaked more often, especially while the taxonomy is still being
+  // built out, so this matches the product revalidate cadence instead.
+  const raw = await sanityClient.fetch<RawSubcategory[]>(
+    SUBCATEGORIES_QUERY,
+    {},
+    { next: { revalidate: PRODUCTS_REVALIDATE_SECONDS } }
+  );
+  return raw
+    .filter((subcategory): subcategory is RawSubcategory & { category: { slug: { current: string } } } =>
+      Boolean(subcategory.category)
+    )
+    .map((subcategory) => ({
+      slug: subcategory.slug.current,
+      name: subcategory.name,
+      category: subcategory.category.slug.current,
+    }));
+}
+
 export async function getAllProducts(): Promise<Product[]> {
   const raw = await sanityClient.fetch<RawProduct[]>(
     PRODUCTS_QUERY,
@@ -104,22 +131,24 @@ export async function getAllProducts(): Promise<Product[]> {
   return raw.map(mapProduct);
 }
 
+// Deliberately built on getAllProducts() rather than a per-slug Sanity
+// query. A dedicated query per product slug means a dedicated cache entry
+// per product, and each one rewriting to the incremental cache on its own
+// revalidate cycle multiplies write volume with catalog size. Reusing the
+// single shared products cache entry keeps that at one write regardless of
+// how many products or product-page views there are.
 export async function getProductWithRelated(
   slug: string
 ): Promise<{ product: Product; related: Product[] } | null> {
-  const raw = await sanityClient.fetch<
-    (RawProduct & { related: RawProduct[] }) | null
-  >(
-    PRODUCT_WITH_RELATED_QUERY,
-    { slug },
-    { next: { revalidate: PRODUCTS_REVALIDATE_SECONDS } }
-  );
-  if (!raw) return null;
+  const products = await getAllProducts();
+  const product = products.find((item) => item.id === slug);
+  if (!product) return null;
 
-  return {
-    product: mapProduct(raw),
-    related: raw.related.map(mapProduct),
-  };
+  const related = products
+    .filter((item) => item.category === product.category && item.id !== product.id)
+    .slice(0, 4);
+
+  return { product, related };
 }
 
 export type HeroBanner = {

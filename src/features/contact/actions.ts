@@ -1,6 +1,7 @@
 "use server";
 
 import { escapeHtml, getResendClient, NOTIFICATION_FROM, NOTIFICATION_TO } from "@/lib/email/client";
+import { renderAdminEmailLayout, renderDetailsTable, renderHeading, renderParagraph } from "@/lib/email/template";
 
 export async function submitContactForm(input: {
   name: string;
@@ -8,19 +9,24 @@ export async function submitContactForm(input: {
   message: string;
 }) {
   try {
+    const bodyHtml = [
+      renderHeading("New Contact Message"),
+      renderDetailsTable([
+        { label: "Name", value: escapeHtml(input.name) },
+        { label: "Email", value: escapeHtml(input.email) },
+      ]),
+      renderParagraph(`<strong>Message:</strong><br/>${escapeHtml(input.message)}`),
+    ].join("");
+
     await getResendClient().emails.send({
       from: NOTIFICATION_FROM,
       to: NOTIFICATION_TO,
       replyTo: input.email,
       subject: `New Contact Message from ${input.name}`,
-      html: `
-        <h2>New Contact Message</h2>
-        <p>
-          <strong>Name:</strong> ${escapeHtml(input.name)}<br/>
-          <strong>Email:</strong> ${escapeHtml(input.email)}
-        </p>
-        <p><strong>Message:</strong><br/>${escapeHtml(input.message)}</p>
-      `,
+      html: renderAdminEmailLayout({
+        preheader: `New message from ${input.name}`,
+        bodyHtml,
+      }),
     });
     return { success: true as const };
   } catch (error) {

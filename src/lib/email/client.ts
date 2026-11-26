@@ -18,11 +18,8 @@ export function getResendClient(): Resend {
   return client;
 }
 
-// Resend's shared testing sender. Until a domain is verified on the account,
-// Resend restricts delivery to only the email the account is registered
-// with, regardless of what "to" address is used here.
-export const NOTIFICATION_FROM = "The North Collective <onboarding@resend.dev>";
-export const NOTIFICATION_TO = "thenorthcollectiveweb@gmail.com";
+export const NOTIFICATION_FROM = "The North Collective <orders@northcollectivestore.com>";
+export const NOTIFICATION_TO = "northcollectivestore@gmail.com";
 
 export function escapeHtml(value: string): string {
   return value

@@ -8,6 +8,7 @@ export type Product = {
   availability: Availability;
   image: string;
   category: string;
+  subcategory?: string;
   featured?: boolean;
   isNew?: boolean;
   description?: string;
@@ -18,4 +19,10 @@ export type Category = {
   name: string;
   description: string;
   image?: string;
+};
+
+export type Subcategory = {
+  slug: string;
+  name: string;
+  category: string;
 };

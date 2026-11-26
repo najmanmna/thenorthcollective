@@ -3,19 +3,21 @@
 import { useMemo } from "react";
 import { Search } from "lucide-react";
 
-import type { Category, Product } from "@/types/product";
+import type { Category, Product, Subcategory } from "@/types/product";
 import { MobileCategoryFilter } from "./mobile-category-filter";
 import { ProductCard } from "./product-card";
 
 export function LiveProductGrid({
   products,
   categories,
+  subcategories,
   query,
   onQueryChange,
   activeCategory,
 }: {
   products: Product[];
   categories: Category[];
+  subcategories: Subcategory[];
   query: string;
   onQueryChange: (value: string) => void;
   activeCategory?: string;
@@ -45,7 +47,11 @@ export function LiveProductGrid({
             className="w-full bg-transparent px-4 py-3 text-sm text-ink placeholder:text-stone focus:outline-none"
           />
         </div>
-        <MobileCategoryFilter categories={categories} activeCategory={activeCategory} />
+        <MobileCategoryFilter
+          categories={categories}
+          subcategories={subcategories}
+          activeCategory={activeCategory}
+        />
       </div>
 
       {filtered.length > 0 ? (

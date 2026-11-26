@@ -13,5 +13,11 @@
       "binding": "NEXT_INC_CACHE_KV",
       "id": "6d399ec1a0ca43b6be59fd22c6ad0971"
     }
+  ],
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "north-collective"
+    }
   ]
 }

@@ -11,14 +11,16 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import type { Category } from "@/types/product";
+import type { Category, Subcategory } from "@/types/product";
 import { CategorySidebar } from "./category-sidebar";
 
 export function MobileCategoryFilter({
   categories,
+  subcategories,
   activeCategory,
 }: {
   categories: Category[];
+  subcategories: Subcategory[];
   activeCategory?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -37,7 +39,11 @@ export function MobileCategoryFilter({
           </SheetTitle>
         </SheetHeader>
         <div className="px-4" onClick={() => setOpen(false)}>
-          <CategorySidebar categories={categories} activeCategory={activeCategory} />
+          <CategorySidebar
+            categories={categories}
+            subcategories={subcategories}
+            activeCategory={activeCategory}
+          />
         </div>
       </SheetContent>
     </Sheet>

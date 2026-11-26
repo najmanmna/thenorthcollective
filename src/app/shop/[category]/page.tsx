@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ShopView } from "@/features/catalog/shop-view";
-import { getAllCategories, getAllProducts } from "@/lib/sanity/queries";
+import { getAllCategories, getAllProducts, getAllSubcategories } from "@/lib/sanity/queries";
 
 export async function generateMetadata({
   params,
@@ -28,13 +28,14 @@ export default async function ShopCategoryPage({
   searchParams,
 }: {
   params: Promise<{ category: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; sub?: string }>;
 }) {
   const { category: slug } = await params;
-  const { q } = await searchParams;
-  const [products, categories] = await Promise.all([
+  const { q, sub } = await searchParams;
+  const [products, categories, subcategories] = await Promise.all([
     getAllProducts(),
     getAllCategories(),
+    getAllSubcategories(),
   ]);
 
   const category = categories.find((item) => item.slug === slug);
@@ -47,8 +48,10 @@ export default async function ShopCategoryPage({
     <ShopView
       products={products}
       categories={categories}
+      subcategories={subcategories}
       activeCategory={category.slug}
       query={q}
+      subcategory={sub}
     />
   );
 }

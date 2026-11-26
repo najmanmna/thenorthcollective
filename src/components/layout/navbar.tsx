@@ -4,16 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, Menu, Search, ShoppingBag } from "lucide-react";
+import { ChevronRight, Menu, Search, ShoppingBag } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Sheet,
   SheetContent,
@@ -22,15 +15,23 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useOrderList } from "@/features/orders/order-list-context";
-import type { Category } from "@/types/product";
+import { ShopNavDropdown } from "./shop-nav-dropdown";
+import type { Category, Subcategory } from "@/types/product";
 
 const NAV_LINKS = [
   { label: "Custom Orders", href: "/custom-orders" },
   { label: "About", href: "/about" },
 ];
 
-export function Navbar({ categories }: { categories: Category[] }) {
+export function Navbar({
+  categories,
+  subcategories,
+}: {
+  categories: Category[];
+  subcategories: Subcategory[];
+}) {
   const [open, setOpen] = useState(false);
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const { totalCount } = useOrderList();
   const pathname = usePathname();
 
@@ -61,25 +62,7 @@ export function Navbar({ categories }: { categories: Category[] }) {
 
         {/* 2. CENTER: Nav links (Desktop only) */}
         <nav className="hidden shrink-0 items-center justify-center gap-8 text-sm font-medium text-ink/80 lg:flex">
-          <DropdownMenu>
-            <DropdownMenuTrigger className="flex items-center gap-1 outline-none transition-colors hover:text-ink">
-              Shop
-              <ChevronDown className="h-3.5 w-3.5 opacity-50" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" className="w-56">
-              {categories.map((category) => (
-                <DropdownMenuItem key={category.slug} asChild>
-                  <Link href={`/shop/${category.slug}`}>{category.name}</Link>
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link href="/shop" className="font-semibold text-bronze">
-                  View All Products
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ShopNavDropdown categories={categories} subcategories={subcategories} />
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -181,16 +164,66 @@ export function Navbar({ categories }: { categories: Category[] }) {
                   <span className="px-2 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-bronze">
                     Shop by Category
                   </span>
-                  {categories.map((category) => (
-                    <Link
-                      key={category.slug}
-                      href={`/shop/${category.slug}`}
-                      onClick={() => setOpen(false)}
-                      className="rounded-md px-2 py-3 text-base text-ink transition-colors hover:bg-muted hover:text-bronze"
-                    >
-                      {category.name}
-                    </Link>
-                  ))}
+                  {categories.map((category) => {
+                    const categorySubcategories = subcategories.filter(
+                      (subcategory) => subcategory.category === category.slug
+                    );
+                    const isExpanded = expandedCategory === category.slug;
+
+                    if (categorySubcategories.length === 0) {
+                      return (
+                        <Link
+                          key={category.slug}
+                          href={`/shop/${category.slug}`}
+                          onClick={() => setOpen(false)}
+                          className="rounded-md px-2 py-3 text-base text-ink transition-colors hover:bg-muted hover:text-bronze"
+                        >
+                          {category.name}
+                        </Link>
+                      );
+                    }
+
+                    return (
+                      <div key={category.slug}>
+                        <div className="flex items-center rounded-md transition-colors hover:bg-muted">
+                          <Link
+                            href={`/shop/${category.slug}`}
+                            onClick={() => setOpen(false)}
+                            className="flex-1 px-2 py-3 text-base text-ink hover:text-bronze"
+                          >
+                            {category.name}
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedCategory(isExpanded ? null : category.slug)
+                            }
+                            aria-label={`${isExpanded ? "Hide" : "Show"} ${category.name} subcategories`}
+                            aria-expanded={isExpanded}
+                            className="px-3 py-3 text-ink/50 hover:text-bronze"
+                          >
+                            <ChevronRight
+                              className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-90" : ""}`}
+                            />
+                          </button>
+                        </div>
+                        {isExpanded && (
+                          <div className="ml-3 flex flex-col gap-1 border-l border-ink/10 pl-3">
+                            {categorySubcategories.map((subcategory) => (
+                              <Link
+                                key={subcategory.slug}
+                                href={`/shop/${category.slug}?sub=${subcategory.slug}`}
+                                onClick={() => setOpen(false)}
+                                className="rounded-md px-2 py-2 text-sm text-ink/80 transition-colors hover:bg-muted hover:text-bronze"
+                              >
+                                {subcategory.name}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                   <Link
                     href="/shop"
                     onClick={() => setOpen(false)}

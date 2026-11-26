@@ -1,11 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { buildWhatsAppOrderLink } from "@/lib/constants/whatsapp";
+import { reportPurchaseConversion } from "@/lib/gtag";
 import { formatPrice } from "@/lib/utils";
 import {
   getLastOrderServerSnapshot,
@@ -19,6 +20,22 @@ export function OrderSuccessView() {
     getLastOrderSnapshot,
     getLastOrderServerSnapshot
   );
+
+  // Landing here with a real order is the actual conversion moment — the
+  // order was already saved by submitOrder before this page ever renders.
+  // Guard against double-firing (e.g. a re-render) with a ref, not a missing
+  // dependency.
+  const reportedRef = useRef(false);
+  useEffect(() => {
+    if (!order || reportedRef.current) return;
+    reportedRef.current = true;
+
+    const subtotal = order.items.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0
+    );
+    reportPurchaseConversion({ value: subtotal, transactionId: order.orderNumber });
+  }, [order]);
 
   if (order === null) {
     return (

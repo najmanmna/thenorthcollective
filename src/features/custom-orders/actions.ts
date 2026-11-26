@@ -1,6 +1,15 @@
 "use server";
 
 import { escapeHtml, getResendClient, NOTIFICATION_FROM, NOTIFICATION_TO } from "@/lib/email/client";
+import {
+  renderAdminEmailLayout,
+  renderButton,
+  renderDetailsTable,
+  renderEmailLayout,
+  renderHeading,
+  renderParagraph,
+  renderReferenceBadge,
+} from "@/lib/email/template";
 import { buildWhatsAppCustomOrderLink, WHATSAPP_BUSINESS_NUMBER } from "@/lib/constants/whatsapp";
 import { getSanityWriteClient } from "@/lib/sanity/write-client";
 
@@ -29,20 +38,28 @@ export async function submitCustomOrderRequest(input: {
   }
 
   try {
+    const bodyHtml = [
+      renderHeading("New Custom Order Request"),
+      renderReferenceBadge("Request ID", input.requestId),
+      renderDetailsTable([
+        { label: "Name", value: escapeHtml(input.name) },
+        { label: "Phone", value: escapeHtml(input.phone) },
+        ...(input.email ? [{ label: "Email", value: escapeHtml(input.email) }] : []),
+      ]),
+      renderParagraph(`<strong>Looking for:</strong><br/>${escapeHtml(input.details)}`),
+      input.notes
+        ? renderParagraph(`<strong>Additional notes:</strong><br/>${escapeHtml(input.notes)}`)
+        : "",
+    ].join("");
+
     await getResendClient().emails.send({
       from: NOTIFICATION_FROM,
       to: NOTIFICATION_TO,
       subject: `New Custom Order Request: ${input.requestId}`,
-      html: `
-        <h2>New Custom Order Request — ${escapeHtml(input.requestId)}</h2>
-        <p>
-          <strong>Name:</strong> ${escapeHtml(input.name)}<br/>
-          <strong>Phone:</strong> ${escapeHtml(input.phone)}
-          ${input.email ? `<br/><strong>Email:</strong> ${escapeHtml(input.email)}` : ""}
-        </p>
-        <p><strong>Looking for:</strong><br/>${escapeHtml(input.details)}</p>
-        ${input.notes ? `<p><strong>Additional notes:</strong><br/>${escapeHtml(input.notes)}</p>` : ""}
-      `,
+      html: renderAdminEmailLayout({
+        preheader: `New custom order request ${input.requestId} from ${input.name}`,
+        bodyHtml,
+      }),
     });
   } catch (error) {
     console.error("Failed to send custom order request email:", error);
@@ -51,24 +68,26 @@ export async function submitCustomOrderRequest(input: {
   if (input.email) {
     try {
       const whatsAppLink = buildWhatsAppCustomOrderLink(input);
+      const firstName = escapeHtml(input.name.split(" ")[0]);
+
+      const bodyHtml = [
+        renderHeading(`Thanks, ${firstName}.`),
+        renderParagraph("We've received your custom order request. Your request ID is:"),
+        renderReferenceBadge("Request ID", input.requestId),
+        renderParagraph(
+          `If you don't hear back from us, or you'd like to confirm sooner, WhatsApp your request ID to <strong>${escapeHtml(WHATSAPP_BUSINESS_NUMBER)}</strong>.`
+        ),
+        whatsAppLink ? renderButton("Message Us on WhatsApp", whatsAppLink) : "",
+      ].join("");
 
       await getResendClient().emails.send({
         from: NOTIFICATION_FROM,
         to: input.email,
         subject: `Request Received — ${input.requestId}`,
-        html: `
-          <h2>Thanks, ${escapeHtml(input.name.split(" ")[0])}.</h2>
-          <p>We've received your custom order request. Your request ID is:</p>
-          <p style="font-size: 18px; font-weight: bold;">${escapeHtml(input.requestId)}</p>
-          <p>
-            If you don't hear back from us, or you'd like to confirm sooner,
-            WhatsApp your request ID to ${escapeHtml(WHATSAPP_BUSINESS_NUMBER)}${
-              whatsAppLink
-                ? ` — or just <a href="${whatsAppLink}">tap here to message us directly</a>.`
-                : "."
-            }
-          </p>
-        `,
+        html: renderEmailLayout({
+          preheader: `Your custom order request ${input.requestId} has been received`,
+          bodyHtml,
+        }),
       });
     } catch (error) {
       console.error(

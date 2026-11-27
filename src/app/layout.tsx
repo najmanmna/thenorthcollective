@@ -18,6 +18,7 @@ const SITE_URL = "https://northcollectivestore.com";
 const SITE_TITLE = "The North Collective, Curated Global Finds";
 const SITE_DESCRIPTION = "Curated global finds, sourced from Canada.";
 const GOOGLE_ADS_ID = "AW-944928491";
+const GTM_CONTAINER_ID = "GTM-PPG7LK35";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -55,6 +56,17 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${lato.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
+        <Script
+          src={`https://www.googletagmanager.com/gtm.js?id=${GTM_CONTAINER_ID}`}
+          strategy="afterInteractive"
+        />
+        <Script id="gtm-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+          `}
+        </Script>
         <Script
           src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}`}
           strategy="afterInteractive"
